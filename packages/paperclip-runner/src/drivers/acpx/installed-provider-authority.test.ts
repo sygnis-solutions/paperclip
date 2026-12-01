@@ -19,12 +19,57 @@ async function fixture(name = "@paperclipai/server") {
   return { root, module, manifest };
 }
 
+async function pnpmWorkspaceFixture(withProviderLink = true) {
+  const workspaceRoot = await realpath(await mkdtemp(join(tmpdir(), "installed-acpx-workspace-")));
+  roots.push(workspaceRoot);
+  const serverRoot = join(workspaceRoot, "server");
+  const directory = join(serverRoot, "dist/vendor/paperclip-runner/drivers/acpx");
+  const module = join(directory, "installation-integrity.js");
+  const manifest = join(serverRoot, "package.json");
+  const providerDirectory = join(
+    workspaceRoot,
+    "node_modules/.pnpm/claude-agent-acp@0.73.0/node_modules/@agentclientprotocol/claude-agent-acp",
+  );
+  const providerLink = join(serverRoot, "node_modules/@agentclientprotocol/claude-agent-acp");
+  await Promise.all([
+    mkdir(directory, { recursive: true }),
+    mkdir(providerDirectory, { recursive: true }),
+    mkdir(join(serverRoot, "node_modules/@agentclientprotocol"), { recursive: true }),
+  ]);
+  await Promise.all([
+    writeFile(module, "export {};\n"),
+    writeFile(manifest, JSON.stringify({ name: "@paperclipai/server" })),
+    writeFile(join(providerDirectory, "package.json"), JSON.stringify({
+      name: "@agentclientprotocol/claude-agent-acp",
+      version: "0.73.0",
+    })),
+  ]);
+  if (withProviderLink) await symlink(providerDirectory, providerLink, "dir");
+  return { workspaceRoot, serverRoot, module, manifest };
+}
+
 describe("installed provider authority", () => {
   it("derives the owning server only from the normal installed verifier layout", async () => {
     const f = await fixture();
     expect(resolveInstalledProviderAuthority(pathToFileURL(f.module).href)).toEqual({ root: f.root, manifest: f.manifest });
     expect(resolveInstalledProviderAuthority(pathToFileURL(join(f.root, "src/drivers/acpx/installation-integrity.ts")).href)).toBeUndefined();
     expect(resolveInstalledProviderAuthority(pathToFileURL(join(f.root, "dist/drivers/acpx/installation-integrity.js")).href)).toBeUndefined();
+  });
+
+  it("uses the pnpm workspace root for provider links into its virtual store", async () => {
+    const f = await pnpmWorkspaceFixture();
+    expect(resolveInstalledProviderAuthority(pathToFileURL(f.module).href)).toEqual({
+      root: f.workspaceRoot,
+      manifest: f.manifest,
+    });
+  });
+
+  it("does not widen the root for an unrelated pnpm store", async () => {
+    const f = await pnpmWorkspaceFixture(false);
+    expect(resolveInstalledProviderAuthority(pathToFileURL(f.module).href)).toEqual({
+      root: f.serverRoot,
+      manifest: f.manifest,
+    });
   });
 
   it("rejects a substituted package owner", async () => {

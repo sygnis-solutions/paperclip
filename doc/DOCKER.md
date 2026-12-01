@@ -269,6 +269,11 @@ services:
       PAPERCLIP_PUBLIC_URL: https://desk.koker.net
 ```
 
+For `docker-compose.production.yml`, if `POSTGRES_PASSWORD` contains characters
+reserved in a URI, set `PAPERCLIP_DATABASE_URL` in the Compose `.env` file to
+the full connection URL with its password component percent-encoded. Keep
+`POSTGRES_PASSWORD` unencoded for the PostgreSQL container.
+
 `PAPERCLIP_PUBLIC_URL` is used as the primary source for:
 
 - auth public base URL

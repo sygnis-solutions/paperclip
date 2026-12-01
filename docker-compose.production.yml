@@ -1,18 +1,18 @@
 services:
   paperclip:
-    image: ghcr.io/maya/paperclip:latest
-    pull_policy: always
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: production
     restart: unless-stopped
-    ports:
-      - "127.0.0.1:3100:3100"
     environment:
       HOST: "0.0.0.0"
       PAPERCLIP_HOME: /paperclip
       PAPERCLIP_DEPLOYMENT_MODE: authenticated
-      PAPERCLIP_DEPLOYMENT_EXPOSURE: public
+      PAPERCLIP_DEPLOYMENT_EXPOSURE: private
       PAPERCLIP_PUBLIC_URL: ${PAPERCLIP_PUBLIC_URL}
       BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET}
-      DATABASE_URL: postgres://paperclip:${POSTGRES_PASSWORD}@db:5432/paperclip
+      DATABASE_URL: ${PAPERCLIP_DATABASE_URL:-postgres://paperclip:${POSTGRES_PASSWORD}@db:5432/paperclip}
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY}
       OPENAI_API_KEY: ${OPENAI_API_KEY}
     volumes:
@@ -39,3 +39,8 @@ services:
 volumes:
   paperclip-data:
   pgdata:
+
+networks:
+  default:
+    external: true
+    name: sygnisnet
